@@ -41,13 +41,13 @@ See "How to Run" in README.md.
 | `evaluation/evaluate.py` | only reader of the answer key |
 
 ## Verified on 2027-01-01
-- PowerShell: `python -m quote_desk` wrote 6 outputs; `pytest` 52 passed; the six outputs did not change with the new matching rules.
-- `evaluate.py`: extraction 1.0, precision 1.0, recall 0.8235 (3 RFQs, 19 lines; see README for the earlier runs).
-- Commit `db3394d` is on `origin/main`; the matching changes made after it are not committed yet.
+- PowerShell: `python -m quote_desk` wrote 6 outputs; `pytest` 62 passed.
+- `evaluate.py`: extraction 1.0, precision 1.0, recall 0.8235 (3 RFQs, 19 lines), review rate 0.2632; definitions and limits in README.
+- Commit state changes between sessions: check `git status`.
 - `check_submission.py` on a committed scratch copy: 0 FAIL, 1 WARN (unpushed commit).
 
 ## Open
 - New flag names (`conflicting_evidence`, `fuzzy_description_match`, `description_disagrees`) are assumptions.
 - The challenge brief is not in this folder. Unconfirmed: flag names, metric definitions, unit codes, threshold 0.80, whether an LLM is required.
-- Commit and push the latest changes.
+- 5 of 19 scored lines have flags that differ from the key.
 - Rerun `check_submission.py` after that commit to rebuild `ridgeline-quote-desk.zip`.

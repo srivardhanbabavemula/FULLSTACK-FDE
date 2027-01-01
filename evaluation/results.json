@@ -4,12 +4,103 @@
   "match_precision": 1.0,
   "match_recall": 0.8235,
   "additional_metrics": {
-    "part_number_accuracy_all_lines": 1.0,
-    "customer_accuracy": 1.0,
+    "review_rate": 0.2632,
+    "counts": {
+      "scored_rfqs": 3,
+      "scored_lines": 19,
+      "paired_lines": 19,
+      "auto_accepted": 14,
+      "auto_accepted_correct": 14,
+      "key_lines_with_part": 17,
+      "missing_lines": 0,
+      "extra_lines": 0,
+      "wrong_part": 0,
+      "wrong_quantity": 0,
+      "wrong_unit": 0,
+      "reviewed_but_correct": 3,
+      "auto_accepted_but_wrong": 0
+    },
+    "part_number_accuracy_paired_lines": 1.0,
     "flag_exact_match_rate": 0.7368,
-    "auto_accepted_lines": 14,
-    "scored_lines": 19,
-    "scored_rfqs": 3,
-    "mismatches": []
+    "customer_accuracy": 1.0,
+    "threshold_comparison": [
+      {
+        "threshold": 0.6,
+        "confidence_and_flags": {
+          "auto_accepted": 14,
+          "precision": 1.0,
+          "recall": 0.8235,
+          "review_rate": 0.2632
+        },
+        "confidence_only": {
+          "auto_accepted": 17,
+          "precision": 1.0,
+          "recall": 1.0,
+          "review_rate": 0.1053
+        }
+      },
+      {
+        "threshold": 0.7,
+        "confidence_and_flags": {
+          "auto_accepted": 14,
+          "precision": 1.0,
+          "recall": 0.8235,
+          "review_rate": 0.2632
+        },
+        "confidence_only": {
+          "auto_accepted": 17,
+          "precision": 1.0,
+          "recall": 1.0,
+          "review_rate": 0.1053
+        }
+      },
+      {
+        "threshold": 0.8,
+        "confidence_and_flags": {
+          "auto_accepted": 14,
+          "precision": 1.0,
+          "recall": 0.8235,
+          "review_rate": 0.2632
+        },
+        "confidence_only": {
+          "auto_accepted": 16,
+          "precision": 1.0,
+          "recall": 0.9412,
+          "review_rate": 0.1579
+        }
+      },
+      {
+        "threshold": 0.9,
+        "confidence_and_flags": {
+          "auto_accepted": 10,
+          "precision": 1.0,
+          "recall": 0.5882,
+          "review_rate": 0.4737
+        },
+        "confidence_only": {
+          "auto_accepted": 11,
+          "precision": 1.0,
+          "recall": 0.6471,
+          "review_rate": 0.4211
+        }
+      },
+      {
+        "threshold": 1.0,
+        "confidence_and_flags": {
+          "auto_accepted": 1,
+          "precision": 1.0,
+          "recall": 0.0588,
+          "review_rate": 0.9474
+        },
+        "confidence_only": {
+          "auto_accepted": 1,
+          "precision": 1.0,
+          "recall": 0.0588,
+          "review_rate": 0.9474
+        }
+      }
+    ],
+    "line_errors": [],
+    "review_rate_all_rfqs_unscored": 0.4483
   }
 }

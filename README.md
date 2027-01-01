@@ -45,22 +45,46 @@ The photo (`rfq_04`) is a stub: there is no OCR step.
 
 ## Evaluation
 
-Only `evaluation/evaluate.py` reads `answer_key/`. A test checks that the pipeline produces the same outputs without it. Metric definitions are in the docstring of that script.
+Only `evaluation/evaluate.py` reads `answer_key/`. A test runs the pipeline with an audit hook that raises if it opens or lists that folder, and another checks that `quote_desk/` has no hard-coded part numbers or RFQ names. This isolates the code; it does not stop a person with the repository from reading the labels.
 
-Results on the 3 keyed RFQs (19 lines), threshold 0.80:
+### Definitions
 
-| Metric | Run 1 | Run 2 | Run 3 (current) |
+Lines are paired one-to-one and in order by `as_written` wording only, never by the fields being scored. Auto-accepted means `needs_review` is false.
+
+| Metric | Definition |
+|---|---|
+| extraction_accuracy | pairs with the right quantity and unit / (pairs + missing + extra lines) |
+| match_precision | correct auto-accepted / all auto-accepted; extra lines, or a part where the key has none, are wrong |
+| match_recall | correct auto-accepted / key lines that have a part |
+| review_rate | lines needing review / predicted lines |
+
+### Results (3 keyed RFQs, 19 lines, threshold 0.80)
+
+| extraction_accuracy | match_precision | match_recall | review_rate |
 |---|---|---|---|
-| extraction_accuracy | 0.8947 | 0.9474 | 1.0000 |
-| match_precision | 1.0000 | 1.0000 | 1.0000 |
-| match_recall | 0.7647 | 0.8235 | 0.8235 |
+| 1.0000 (19/19) | 1.0000 (14/14) | 0.8235 (14/17) | 0.2632 (5/19) |
 
-- Run 2 fixed hyphenated plurals (`v-belts` was not singularized).
-- Run 3 added unit checking against `products.csv`, kept the Excel notes and read every message in a forwarded chain. The unit rule was written **after** run 2 showed a `PAIL`/`EA` mismatch, so the 1.0 is not an independent result.
+Missing, extra, wrong-part, wrong-quantity and wrong-unit lines: 0. Three lines with a correct part were still sent to review. Across all six RFQs the review rate is 0.4483 (13/29); `rfq_04` to `rfq_06` are not scored.
 
-Conflict detection and the fuzzy step were added after run 3. The six outputs are unchanged, so the figures still apply, and the fuzzy step is exercised only by tests.
+### Threshold comparison
 
-These figures come from a very small sample that was visible during development, so they overstate what to expect on new RFQs. `rfq_04` to `rfq_06` have no answer key and are not scored.
+| Threshold | Rule: auto-accepted / recall | Confidence only: auto-accepted / recall |
+|---|---|---|
+| 0.60 | 14 / 0.8235 | 17 / 1.0000 |
+| 0.70 | 14 / 0.8235 | 17 / 1.0000 |
+| 0.80 | 14 / 0.8235 | 16 / 0.9412 |
+| 0.90 | 10 / 0.5882 | 11 / 0.6471 |
+| 1.00 | 1 / 0.0588 | 1 / 0.0588 |
+
+Precision is 1.0 in every row. The sample has no wrong match, so it cannot show the cost of a lower threshold, and it is no reason to move from 0.80. The flag rules, more than the threshold, decide what is reviewed.
+
+### Limitations
+
+- 19 lines is far too few to estimate real performance.
+- Fixes were made after seeing earlier scores (hyphenated plurals, then unit handling), so these are not independent test results. Earlier recall was 0.7647, before the first fix.
+- `flag_exact_match_rate` is 0.7368: 5 of 19 lines carry flags that differ from the key. Flag names are this project's own.
+- Confidence values are fixed rule ranks, not probabilities.
+- The metric definitions are ours; the challenge brief was not available to confirm them.
 
 ## Production
 

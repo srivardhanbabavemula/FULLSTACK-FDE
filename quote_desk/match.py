@@ -144,6 +144,12 @@ def match(description, unit, products, cross, notes=None):
     return abstain(flags, reason)
 
 
+def needs_review(part, confidence, flags, threshold=THRESHOLD):
+    """The one review rule, shared with the evaluator's threshold comparison."""
+    return (not part or confidence < threshold
+            or any(f != "derived_from_previous_line" for f in flags))
+
+
 def build_line(number, item, products, cross):
     unit, quantity = item["unit"], item["quantity"]
     flags, notes = list(item.get("flags", [])), list(item.get("notes", []))
@@ -185,7 +191,6 @@ def build_line(number, item, products, cross):
     if quantity is None:
         flags.append("quantity_missing")
 
-    review_flags = [f for f in flags if f != "derived_from_previous_line"]
     return {
         "line": number,
         "as_written": item["as_written"],
@@ -194,7 +199,7 @@ def build_line(number, item, products, cross):
         "ridgeline_part_number": part,
         "match_method": method if part else None,
         "confidence": confidence if part else 0.0,
-        "needs_review": not part or confidence < THRESHOLD or bool(review_flags),
+        "needs_review": needs_review(part, confidence, flags),
         "flags": flags,
         "note": "; ".join(notes) or None,
     }
