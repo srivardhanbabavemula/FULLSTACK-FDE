@@ -21,8 +21,9 @@ See "How to Run" in README.md.
 | Risk | Current handling |
 |---|---|
 | `NF-610338` maps to two parts | null, review |
+| Part numbers disagree with each other or the description | null, `conflicting_evidence` |
 | Cross-referenced part is discontinued | replacement, review |
-| Same size, different series (A42/B42) | exact words only, no fuzzy match |
+| Same size, different series (A42/B42) | sizes match exactly; fuzzy step tolerates misspelled words only, always reviewed |
 | Pieces requested, product sold by box | review with note |
 | "the usual", "same as last order" | null, review (no order history) |
 | Later messages change the list | two phrasings applied; others flagged |
@@ -40,12 +41,13 @@ See "How to Run" in README.md.
 | `evaluation/evaluate.py` | only reader of the answer key |
 
 ## Verified on 2027-01-01
-- PowerShell: `python -m quote_desk` wrote 6 outputs; `pytest` 38 passed.
+- PowerShell: `python -m quote_desk` wrote 6 outputs; `pytest` 52 passed; the six outputs did not change with the new matching rules.
 - `evaluate.py`: extraction 1.0, precision 1.0, recall 0.8235 (3 RFQs, 19 lines; see README for the earlier runs).
-- `check_submission.py` on the real repo: 9 FAIL, all "not tracked by git" or dirty tree, until committed.
+- Commit `db3394d` is on `origin/main`; the matching changes made after it are not committed yet.
 - `check_submission.py` on a committed scratch copy: 0 FAIL, 1 WARN (unpushed commit).
 
 ## Open
+- New flag names (`conflicting_evidence`, `fuzzy_description_match`, `description_disagrees`) are assumptions.
 - The challenge brief is not in this folder. Unconfirmed: flag names, metric definitions, unit codes, threshold 0.80, whether an LLM is required.
-- Nothing is committed or pushed.
-- `ridgeline-quote-desk.zip` is stale until `check_submission.py` is rerun after commit.
+- Commit and push the latest changes.
+- Rerun `check_submission.py` after that commit to rebuild `ridgeline-quote-desk.zip`.

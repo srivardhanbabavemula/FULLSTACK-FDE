@@ -2,9 +2,15 @@
 import csv
 import re
 
+from rapidfuzz import fuzz
+
 THRESHOLD = 0.80  # below this a line goes to a person
 CONFIDENCE = {"ridgeline_part_number": 1.0, "cross_reference": 0.95, "description": 0.85}
-DOUBTFUL = 0.70  # cross-reference row with a warning note, or a unit used to break a tie
+DOUBTFUL = 0.70  # warning note on the cross-reference, unit used as tie-break, or an unexplained size
+FUZZY = 0.60  # a typo-tolerant match is a suggestion for a person, never an answer
+WORD_SIMILARITY = 85  # each word of a fuzzy match must be this close (0-100) to a catalog word
+SIZES = {"s", "m", "l", "xl", "zz"}  # like anything with a digit, these are never approximated
+IDENTIFIER = re.compile(r"\b(?:(?P<own>RL\d{6})|APX-[A-Z0-9-]+|NF-\d+|MRD\d+)\b", re.I)
 
 # ---------------------------------------------------------------- matching
 
@@ -62,39 +68,80 @@ def load_reference(repo):
     return products, cross, rows("customers.csv")
 
 
-def match(description, unit, products, cross):
-    """Return (part number or None, method, confidence, flags)."""
-    flags = []
-    own = re.search(r"\bRL\d{6}\b", description, re.I)
-    if own:
-        part = own.group().upper()
-        if part not in products:
-            return None, None, 0.0, ["unknown_part_number"]
-        return part, "ridgeline_part_number", CONFIDENCE["ridgeline_part_number"], flags
+def abstain(flags, reason):
+    return None, None, 0.0, flags + [reason]
 
-    theirs = re.search(r"\b(?:APX-[A-Z0-9-]+|NF-\d+|MRD\d+)\b", description, re.I)
-    if theirs:
-        rows = cross.get(theirs.group().upper(), [])
-        targets = {r["ridgeline_part_number"] for r in rows}
-        if len(targets) > 1:
-            return None, None, 0.0, ["ambiguous_cross_reference"]
-        if targets:
-            notes = [r["notes"] for r in rows if r["notes"]]
-            flags = [f"cross_reference_note: {n}" for n in notes]
-            confidence = DOUBTFUL if notes else CONFIDENCE["cross_reference"]
-            return targets.pop(), "cross_reference", confidence, flags
-        flags = ["unknown_part_number"]
-        description = description.replace(theirs.group(), " ")
 
-    wanted = attributes(description)
+def fuzzy_candidates(wanted, products):
+    """Parts that state every size exactly and every other word approximately."""
+    exact = {w for w in wanted if w in SIZES or re.search(r"\d", w)}
+    words = wanted - exact
+    if not words:
+        return []
+    return [p for p in products.values() if exact <= p["attributes"] and all(
+        any(fuzz.ratio(word, other) >= WORD_SIMILARITY for other in p["attributes"]) for word in words)]
+
+
+def match(description, unit, products, cross, notes=None):
+    """Return (part number or None, method, confidence, flags). Reasons for abstaining go into notes.
+
+    Order: cross-reference, Ridgeline part number, exact description, fuzzy description.
+    """
+    notes = [] if notes is None else notes
+    flags, targets, warnings, via_cross = [], set(), [], False
+    for hit in sorted(IDENTIFIER.finditer(description), key=lambda h: bool(h["own"])):
+        code = hit.group().upper()
+        rows = [] if hit["own"] else cross.get(code, [])
+        parts = {code} if hit["own"] else {r["ridgeline_part_number"] for r in rows}
+        if not parts:  # competitor number we do not know: the description may still identify it
+            flags.append("unknown_part_number")
+            continue
+        if len(parts) > 1:
+            notes.append(f"{code} maps to {', '.join(sorted(parts))}")
+            return abstain(flags, "ambiguous_cross_reference")
+        if not parts <= products.keys():
+            notes.append(f"{parts.pop()} is not in the product catalog")
+            return abstain(flags, "unknown_part_number")
+        targets |= parts
+        via_cross = via_cross or not hit["own"]
+        warnings += [r["notes"] for r in rows if r["notes"]]
+
+    wanted = attributes(IDENTIFIER.sub(" ", description))
     found = [p for p in products.values() if wanted and wanted <= p["attributes"]]
+
+    if targets:
+        described = sorted(p["part_number"] for p in found)
+        if len(targets) > 1 or (described and not targets <= set(described)):
+            notes.append(f"part numbers say {', '.join(sorted(targets))}; "
+                         f"description says {', '.join(described[:5]) or 'nothing specific'}")
+            return abstain(flags, "conflicting_evidence")
+        part = targets.pop()
+        method = "cross_reference" if via_cross else "ridgeline_part_number"
+        flags += [f"cross_reference_note: {w}" for w in warnings]
+        confidence = DOUBTFUL if warnings else CONFIDENCE[method]
+        extra = sorted(w for w in wanted - products[part]["attributes"] if re.search(r"\d", w))
+        if not found and extra:
+            notes.append(f"{part} does not state: {', '.join(extra)}")
+            flags.append("description_disagrees")
+            confidence = DOUBTFUL
+        return part, method, confidence, flags
+
     confidence = CONFIDENCE["description"]
     if len(found) > 1 and unit:
         found = [p for p in found if p["unit"] == unit] or found
         confidence = DOUBTFUL
     if len(found) == 1:
         return found[0]["part_number"], "description", confidence, flags
-    return None, None, 0.0, flags + ["ambiguous_description" if found else "no_match"]
+
+    reason = "ambiguous_description" if found else "no_match"
+    if not found:
+        found = fuzzy_candidates(wanted, products)
+        if len(found) == 1:
+            return found[0]["part_number"], "description", FUZZY, flags + ["fuzzy_description_match"]
+        reason = "ambiguous_description" if found else "no_match"
+    if found:
+        notes.append(f"candidates: {', '.join(sorted(p['part_number'] for p in found)[:5])}")
+    return abstain(flags, reason)
 
 
 def build_line(number, item, products, cross):
@@ -104,14 +151,16 @@ def build_line(number, item, products, cross):
         part, method, confidence = None, None, 0.0
         flags.append("needs_order_history")
     else:
-        part, method, confidence, found_flags = match(item["description"], unit, products, cross)
+        part, method, confidence, found_flags = match(item["description"], unit, products, cross, notes)
         flags += found_flags
 
     if part and products[part]["status"] == "discontinued":
         replacement = products[part]["replaced_by"]
         notes.append(f"{part} is discontinued, replaced by {replacement or 'nothing'}")
         flags.append("discontinued_replaced")
-        part = replacement or None
+        part = replacement if replacement in products else None
+        if not part:
+            flags.append("unknown_part_number")
 
     if part:
         product = products[part]
