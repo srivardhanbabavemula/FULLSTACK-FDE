@@ -1,0 +1,15 @@
+{
+  "threshold": 0.8,
+  "extraction_accuracy": 1.0,
+  "match_precision": 1.0,
+  "match_recall": 0.8235,
+  "additional_metrics": {
+    "part_number_accuracy_all_lines": 1.0,
+    "customer_accuracy": 1.0,
+    "flag_exact_match_rate": 0.7368,
+    "auto_accepted_lines": 14,
+    "scored_lines": 19,
+    "scored_rfqs": 3,
+    "mismatches": []
+  }
+}

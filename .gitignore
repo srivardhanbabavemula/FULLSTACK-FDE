@@ -1,0 +1,11 @@
+# secrets
+.env
+.env.*
+!.env.example
+# local environment and caches
+.venv/
+__pycache__/
+.pytest_cache/
+# built by check_submission.py
+*.zip
+*.zip.tmp

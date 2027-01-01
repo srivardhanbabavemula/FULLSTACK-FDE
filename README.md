@@ -1,15 +1,76 @@
-# Data pack: FDE Challenge (AI/ML & Data): Ridgeline Quote Desk
+# Ridgeline Quote Desk
 
-All data is fictional.
+Turns incoming requests for quote (email, PDF, Excel) into structured line items matched to Ridgeline part numbers. Anything uncertain goes to a person. All data is fictional.
 
-| File | What it is |
+## Repository
+
+https://github.com/srivardhanbabavemula/FULLSTACK-FDE
+
+## How to Run
+
+Windows PowerShell, Python 3.12:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m quote_desk           # writes outputs\*.json
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe evaluation\evaluate.py    # writes evaluation\results.json
+.\.venv\Scripts\python.exe check_submission.py
+```
+
+No API key or network access is needed.
+
+## Approach
+
+Code is in `quote_desk/`: `extract.py` (one reader per format), `match.py`, `pipeline.py`, `models.py` (Pydantic schemas for extracted items and output files). `as_written` keeps the customer's wording and line order.
+
+1. **Extract.** Text, PDF (PyMuPDF) and Excel (openpyxl) readers produce description, quantity and unit. In forwarded chains, corrections in newer replies are applied to the original list; a change that cannot be applied flags every line.
+2. **Match**, in this order: Ridgeline part number, cross-reference, then description. A description matches only if every word, size and grade in the request appears on exactly one product. There is no fuzzy scoring, so A42 never becomes B42.
+3. **Units.** A stated unit that contradicts the catalog sends the line to review. A container named in the product description ("5 gallon pail") is converted to `EA` and noted.
+4. **Review.** No price, stock or order history is invented. Unknown items get a null part number.
+
+| Confidence | Meaning |
 |---|---|
-| `rfqs/` | 6 incoming RFQs: email text, PDF, Excel, a photo of a handwritten list, a forwarded email chain, and a messy one |
-| `products.csv` | About 200 Ridgeline products |
-| `cross_reference.csv` | Competitor part numbers mapped to Ridgeline part numbers (incomplete on purpose) |
-| `customers.csv` | Ridgeline customers |
-| `answer_key/` | Expected line items and matches for `rfq_01`, `rfq_02` and `rfq_03`. Only your evaluation script may read it, never your pipeline |
-| `ai_logging_prompt.txt` | The first message for your AI assistant. It sets up the interaction log in `.chat-history/log.md` |
-| `check_submission.py` | Checks your deliverables and packs them into the zip you submit. Copy it to your repository root. You can run it any time; run it before each push and as the last step of your recording |
+| 1.00 | Ridgeline part number given |
+| 0.95 | Cross-reference |
+| 0.85 | Unique description match |
+| 0.70 | Cross-reference with a warning note, or unit used to break a tie |
+| 0.00 | No match |
 
-There is no answer key for `rfq_04` to `rfq_06`. Run your pipeline on `rfq_05` and `rfq_06` as they are. The photo (`rfq_04`) can be a stub; the challenge description shows the stub format. Every RFQ still needs its output file.
+A line needs review when confidence is below 0.80, no part was found, or it carries a flag other than `derived_from_previous_line`. The confidence values are fixed rule ranks, not calibrated probabilities.
+
+The photo (`rfq_04`) is a stub: there is no OCR step.
+
+## Evaluation
+
+Only `evaluation/evaluate.py` reads `answer_key/`. A test checks that the pipeline produces the same outputs without it. Metric definitions are in the docstring of that script.
+
+Results on the 3 keyed RFQs (19 lines), threshold 0.80:
+
+| Metric | Run 1 | Run 2 | Run 3 (current) |
+|---|---|---|---|
+| extraction_accuracy | 0.8947 | 0.9474 | 1.0000 |
+| match_precision | 1.0000 | 1.0000 | 1.0000 |
+| match_recall | 0.7647 | 0.8235 | 0.8235 |
+
+- Run 2 fixed hyphenated plurals (`v-belts` was not singularized).
+- Run 3 added unit checking against `products.csv`, kept the Excel notes and read every message in a forwarded chain. The unit rule was written **after** run 2 showed a `PAIL`/`EA` mismatch, so the 1.0 is not an independent result.
+
+These figures come from a very small sample that was visible during development, so they overstate what to expect on new RFQs. `rfq_04` to `rfq_06` have no answer key and are not scored.
+
+## Production
+
+```mermaid
+flowchart LR
+    A[RFQ inbox] --> B[Extract lines]
+    B --> C[Match: part no, cross-reference, description]
+    C --> D{Needs review?}
+    D -- no --> E[Draft quote]
+    D -- yes --> F[Sales rep queue]
+    F --> E
+    F -. corrections .-> G[Cross-reference and synonym updates]
+    G --> C
+```
+
+Not built: mail intake, review screen, pricing, order history, OCR.
