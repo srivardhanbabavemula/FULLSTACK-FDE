@@ -47,6 +47,7 @@ See "How to Run" in README.md.
 - `check_submission.py` on a committed scratch copy: 0 FAIL, 1 WARN (unpushed commit).
 
 ## Open
+- README "Production" is a proposal; its volume and cost allowance are assumptions.
 - New flag names (`conflicting_evidence`, `fuzzy_description_match`, `description_disagrees`) are assumptions.
 - The challenge brief is not in this folder. Unconfirmed: flag names, metric definitions, unit codes, threshold 0.80, whether an LLM is required.
 - 5 of 19 scored lines have flags that differ from the key.
